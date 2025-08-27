@@ -20,7 +20,6 @@
   const mainHeader = document.getElementById('main-header');
 
   const FADE_DURATION = 350;
-  const PRESS_EFFECT_DURATION = 300; // Aumentado para animação mais proeminente
 
   // === ROUTES ===
   const routes = {
@@ -52,7 +51,7 @@
   // === SISTEMA DE OVERLAY MELHORADO ===
   function setupImprovedPressEffect() {
     const PRESS_DURATION = 400; // Duração fixa mais longa
-    const interactiveElements = document.querySelectorAll('a:not(.dropdown-content a), button, .gallery-card');
+    const interactiveElements = Array.from(document.querySelectorAll('a, button, .gallery-card')).filter(el => !el.closest('.dropdown-content'));
     
     // Função para aplicar o efeito de "piscar"
     function applyPressFlash(element) {
@@ -73,6 +72,7 @@
 
     // Configurar elementos interativos normais
     interactiveElements.forEach(element => {
+      if (element?.dataset?.pressBound === '1') return;
       // Para dispositivos touch - APENAS touchstart, sem touchend
       element.addEventListener('touchstart', function(e) {
         // Evita o efeito no botão dropdown se ele já estiver aberto
@@ -99,10 +99,11 @@
       element.addEventListener('mouseleave', function() {
         this.classList.remove('press-effect');
       });
+      element.dataset.pressBound = '1';
     });
 
     // Controle específico para o dropdown - LÓGICA CORRIGIDA
-    if (collectionsDropbtn) {
+    if (collectionsDropbtn && !collectionsDropbtn.dataset.dropdownBound) {
       // Observer para detectar mudanças no aria-expanded
       const observer = new MutationObserver(function(mutations) {
         mutations.forEach(function(mutation) {
@@ -142,10 +143,11 @@
           }
         }, 0);
       });
+      collectionsDropbtn.dataset.dropdownBound = '1';
     }
 
     // Remove foco em dispositivos touch
-    if (state.isTouchDevice) {
+    if (state.isTouchDevice && !document.body.dataset.touchEnhanced) {
       document.body.classList.add('touch-device');
       
       document.addEventListener('touchstart', function(e) {
@@ -154,6 +156,7 @@
           activeElement.blur();
         }
       }, { passive: true });
+      document.body.dataset.touchEnhanced = '1';
     }
   }
 
@@ -179,16 +182,20 @@
   function hideDropdown(targetDropdown = null) {
     if (targetDropdown) {
       targetDropdown.classList.remove('show');
-      collectionsDropbtn.setAttribute('aria-expanded', 'false');
-      collectionsDropbtn.classList.remove('dropdown-open');
+      if (collectionsDropbtn) {
+        collectionsDropbtn.setAttribute('aria-expanded', 'false');
+        collectionsDropbtn.classList.remove('dropdown-open');
+      }
       return;
     }
     dropdownContainers.forEach(container => {
       const content = container.querySelector('.dropdown-content');
       if (content && content.classList.contains('show')) content.classList.remove('show');
     });
-    collectionsDropbtn.setAttribute('aria-expanded', 'false');
-    collectionsDropbtn.classList.remove('dropdown-open');
+    if (collectionsDropbtn) {
+      collectionsDropbtn.setAttribute('aria-expanded', 'false');
+      collectionsDropbtn.classList.remove('dropdown-open');
+    }
   }
 
   async function preloadCollectionImages(url) {
@@ -231,6 +238,7 @@
 
   // === GALLERY FUNCTIONS ===
   function addGalleryAccessibility(root = document) {
+    if (!root) root = document;
     const cards = root.querySelectorAll('.gallery-card');
     cards.forEach(card => {
       if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '0');
@@ -302,7 +310,7 @@
         newContent = await loadContent(route.url);
       }
 
-      mainContent.innerHTML = newContent;
+      if (mainContent) mainContent.innerHTML = newContent;
 
       state.currentRoute = path;
       state.expandedCard = null;
